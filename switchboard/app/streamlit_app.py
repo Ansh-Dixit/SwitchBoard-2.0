@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 import sys
 import tempfile
@@ -30,7 +29,7 @@ from switchboard.normalization.normalizer import TranscriptNormalizer
 
 st.set_page_config(
     page_title="SwitchBoard — Hindi–English Code-Switching ASR",
-    page_icon=None,
+    page_icon="🎙️",
     layout="wide",
 )
 
@@ -128,7 +127,7 @@ def render_boundary_highlighted_html(words: List[str], lang_tags: List[str]) -> 
         if is_overlap:
             border = "2px solid #dc2626"
             bg = "#fef2f2"
-            badge_note = "2x-Switch"
+            badge_note = "⚡⇄2x-Switch"
         elif is_b:
             border = "2px solid #d97706"
             bg = "#fffbeb"
@@ -137,7 +136,7 @@ def render_boundary_highlighted_html(words: List[str], lang_tags: List[str]) -> 
                 roles.append("Pre")
             if idx in b_res.after_switch_indices:
                 roles.append("Post")
-            badge_note = "/".join(roles)
+            badge_note = "⚡" + "/".join(roles)
         else:
             border = "1px solid #d1d5db"
             bg = "#f9fafb"
@@ -148,7 +147,7 @@ def render_boundary_highlighted_html(words: List[str], lang_tags: List[str]) -> 
             f'border-radius:8px; border:{border}; background:{bg}; color:#111827; font-size:0.95rem;">'
             f"<strong>{w}</strong> "
             f'<span style="background:{tag_bg}; color:white; padding:1px 6px; border-radius:4px; font-size:0.75rem;">{tag}</span>'
-            f'{f" <span style=\'color:#b45309; font-size:0.75rem; font-weight:600;\'>[{badge_note}]</span>" if badge_note else ""}'
+            f'{f" <span style=\'color:#b45309; font-size:0.75rem; font-weight:600;\'>{badge_note}</span>" if badge_note else ""}'
             f"</span>"
         )
         chips.append(chip)
@@ -162,23 +161,23 @@ def render_alignment_ops_html(alignment_ops: List[Dict[str, Any]], boundary_indi
         op = step["op"]
         attr_idx = step["attributed_ref_index"]
         is_b = attr_idx in boundary_indices
-        b_label = " [Boundary]" if is_b else ""
+        b_icon = "⚡" if is_b else ""
 
         if op == "MATCH":
             style = "background:#ecfdf5; border:1px solid #10b981; color:#065f46;"
-            label = f"MATCH: {step['ref_word']}{b_label}"
+            label = f"✓ {step['ref_word']} {b_icon}"
         elif op == "SUB":
             style = "background:#fef2f2; border:2px solid #ef4444; color:#991b1b;"
-            label = f"SUB [{step['ref_word']} -> {step['hyp_word']}] (ref#{attr_idx}{b_label})"
+            label = f"SUB [{step['ref_word']} → {step['hyp_word']}] (ref#{attr_idx}{b_icon})"
         elif op == "DEL":
             style = "background:#fff1f2; border:2px dashed #e11d48; color:#881337;"
-            label = f"DEL [{step['ref_word']} -> empty] (ref#{attr_idx}{b_label})"
+            label = f"DEL [{step['ref_word']} → ∅] (ref#{attr_idx}{b_icon})"
         elif op == "UTT_INS":
             style = "background:#f5f3ff; border:2px solid #8b5cf6; color:#5b21b6;"
             label = f"UTT_INS [+ {step['hyp_word']}] (empty-ref)"
         else:  # INS
             style = "background:#f5f3ff; border:2px solid #8b5cf6; color:#5b21b6;"
-            label = f"INS [+ {step['hyp_word']}] (attr->ref#{attr_idx}{b_label})"
+            label = f"INS [+ {step['hyp_word']}] (attr→ref#{attr_idx}{b_icon})"
 
         chips.append(
             f'<span style="display:inline-block; margin:3px 4px; padding:5px 9px; border-radius:6px; '
@@ -203,55 +202,11 @@ def _fmt_row(m: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def main() -> None:
-    # Inject CSS to hide Streamlit Deploy button, MainMenu hamburger (Rerun, Record screen, etc.), and top header
-    st.markdown(
-        """
-        <style>
-        /* Hide Streamlit Deploy button */
-        .stDeployButton, [data-testid="stDeployButton"] {
-            display: none !important;
-            visibility: hidden !important;
-        }
-
-        /* Hide MainMenu hamburger (which contains Rerun and Record screencast) */
-        #MainMenu, [data-testid="stMainMenu"], [data-testid="stToolbar"] {
-            display: none !important;
-            visibility: hidden !important;
-        }
-
-        /* Hide Streamlit header toolbar */
-        header[data-testid="stHeader"] {
-            display: none !important;
-            visibility: hidden !important;
-        }
-
-        /* Hide footer */
-        footer {
-            display: none !important;
-            visibility: hidden !important;
-        }
-
-        /* Adjust top container padding */
-        .block-container {
-            padding-top: 1.5rem !important;
-        }
-        </style>
-        """,
-        unsafe_allow_html=True,
+    st.title("🎙️ SwitchBoard — Hindi–English Code-Switching ASR & Boundary Error Analysis")
+    st.caption(
+        "Comparing Pretrained Baseline Whisper Small (`openai/whisper-small`) vs. PEFT LoRA + Auxiliary Language "
+        "Identification (LID) Fine-Tuning at Hindi–English (`HI → EN` and `EN → HI`) Language Switch Boundaries"
     )
-
-    col_title, col_ref_btn = st.columns([5, 1])
-    with col_title:
-        st.title("SwitchBoard — Hindi–English Code-Switching ASR & Boundary Error Analysis")
-        st.caption(
-            "Comparing Pretrained Baseline Whisper Small (`openai/whisper-small`) vs. PEFT LoRA + Auxiliary Language "
-            "Identification (LID) Fine-Tuning at Hindi–English (`HI -> EN` and `EN -> HI`) Language Switch Boundaries"
-        )
-    with col_ref_btn:
-        st.write("")
-        if st.button("Refresh", key="btn_top_app_refresh", use_container_width=True):
-            st.session_state.clear()
-            st.rerun()
 
     demo_records, real_records = ensure_app_assets()
     demo_test_records = [r for r in demo_records if r.split == "test"]
@@ -261,9 +216,9 @@ def main() -> None:
 
     tab_live, tab_bench, tab_docs = st.tabs(
         [
-            "1. Interactive Demo & Switch-Boundary Inspector",
-            "2. Saved Benchmark Results & Error Analysis",
-            "3. Dataset, Provenance & Annotation Guidelines",
+            "🔍 1. Interactive Demo & Switch-Boundary Inspector",
+            "📊 2. Saved Benchmark Results & Error Analysis",
+            "📖 3. Dataset, Provenance & Annotation Guidelines",
         ]
     )
 
@@ -310,17 +265,16 @@ def main() -> None:
                 ],
             )
             run_live_inference_btn = st.button(
-                "Run Live PyTorch Transcription on Active Audio",
+                "⚡ Run Live PyTorch Transcription on Active Audio",
                 help="Executes a live forward pass through `openai/whisper-small` and the selected PEFT checkpoint on the active audio file.",
             )
 
         selected_audio_path: Optional[Path] = None
-        default_ref_text = ""
-        default_tags: List[str] = []
+        default_ref_text = "kal meeting ke baad main report submit kar dunga"
+        default_tags = ["HI", "EN", "HI", "HI", "HI", "EN", "EN", "HI", "HI"]
         selected_utt_id = "demo_test_utt_01"
         active_duration_sec = 3.26
         using_simulated_example = False
-        user_entered_custom_ref = ""
 
         # Find saved real baseline & fine-tuned predictions if available
         base_saved_map = saved_real_preds.get("openai_whisper-small_(baseline)", {})
@@ -346,7 +300,7 @@ def main() -> None:
             display_pool = eval_pool + other_cs_pool if (eval_pool or other_cs_pool) else real_test_records[:50]
 
             utt_options = {
-                f"{'[EVALUATED] ' if r.utterance_id in evaluated_ids else ''}{r.utterance_id} [{r.speaker_id}]: \"{r.transcript[:75]}\" ({r.duration_sec}s)": r
+                f"{'✅ [EVALUATED] ' if r.utterance_id in evaluated_ids else ''}{r.utterance_id} [{r.speaker_id}]: \"{r.transcript[:75]}\" ({r.duration_sec}s)": r
                 for r in display_pool
             }
             chosen_label = st.selectbox(
@@ -389,19 +343,11 @@ def main() -> None:
                 selected_utt_id = f"upload_{Path(uploaded.name).stem}"
                 active_duration_sec = dur
                 st.success(f"Uploaded and resampled to 16 kHz mono WAV ({dur:.2f}s).")
-                user_entered_custom_ref = st.text_input(
-                    "Spoken Reference Transcript for this uploaded file (optional — leave blank to initialize from ASR transcription):",
-                    key=f"user_ref_box_{selected_utt_id}",
-                    placeholder="Enter what was spoken in the uploaded audio...",
-                )
-                if user_entered_custom_ref.strip():
-                    default_ref_text = user_entered_custom_ref.strip()
-                    default_tags = [infer_word_tag(w, default_corpus_lang="HI") for w in default_ref_text.split()]
             else:
                 st.info("Upload an audio file above, or click 'Run Live PyTorch Transcription' once uploaded.")
 
         else:  # Record via Microphone
-            mic_audio = st.audio_input("Record a Hindi–English sentence:")
+            mic_audio = st.audio_input("Click the microphone icon to record a Hindi–English sentence:")
             if mic_audio is not None:
                 tmp_dir = Path(tempfile.gettempdir()) / "switchboard_mic"
                 tmp_dir.mkdir(parents=True, exist_ok=True)
@@ -413,14 +359,6 @@ def main() -> None:
                 selected_utt_id = "mic_recording"
                 active_duration_sec = dur
                 st.success(f"Recorded and resampled to 16 kHz mono WAV ({dur:.2f}s).")
-                user_entered_custom_ref = st.text_input(
-                    "Spoken Reference Transcript for this recording (optional — leave blank to initialize from ASR transcription):",
-                    key="user_ref_box_mic_recording",
-                    placeholder="Enter what was spoken in this recording...",
-                )
-                if user_entered_custom_ref.strip():
-                    default_ref_text = user_entered_custom_ref.strip()
-                    default_tags = [infer_word_tag(w, default_corpus_lang="HI") for w in default_ref_text.split()]
             else:
                 st.info("Record through your browser microphone above (requires browser microphone permission).")
 
@@ -460,7 +398,7 @@ def main() -> None:
         # Resolve transcripts:
         # 1. If user clicked "Run Live PyTorch Transcription" (or uploaded/recorded audio), run live `openai/whisper-small`
         # 2. Else if selected_utt_id is in `saved_real_preds`, load the actual recorded Whisper Small & PEFT outputs
-        # 3. Else if in Bundled Demo Fixture mode, show the classroom simulation example
+        # 3. Else if in Bundled Demo Fixture mode, show the classroom simulation example with an explicit SIMULATED warning banner
         baseline_hyp = ""
         baseline_time = 0.0
         baseline_source_badge = ""
@@ -480,12 +418,7 @@ def main() -> None:
                 out_b = base_runner.transcribe_file(selected_audio_path, utterance_id=selected_utt_id)
                 baseline_hyp = out_b.hypothesis
                 baseline_time = out_b.transcription_time_sec
-                baseline_source_badge = "REAL LIVE PYTORCH INFERENCE (`openai/whisper-small`)"
-
-                # If user didn't manually supply a reference transcript for their custom audio, default to the ASR transcription
-                if not default_ref_text.strip() and baseline_hyp.strip():
-                    default_ref_text = baseline_hyp.strip()
-                    default_tags = [infer_word_tag(w, default_corpus_lang="HI") for w in default_ref_text.split()]
+                baseline_source_badge = "✅ REAL LIVE PYTORCH INFERENCE (`openai/whisper-small`)"
 
                 if finetuned_available and active_ft_dir is not None:
                     try:
@@ -493,7 +426,7 @@ def main() -> None:
                         out_f = ft_runner.transcribe_file(selected_audio_path, utterance_id=selected_utt_id)
                         finetuned_hyp = out_f.hypothesis
                         finetuned_time = out_f.transcription_time_sec
-                        finetuned_source_badge = f"REAL LIVE PYTORCH INFERENCE (`{active_ft_dir.name}`)"
+                        finetuned_source_badge = f"✅ REAL LIVE PYTORCH INFERENCE (`{active_ft_dir.name}`)"
                     except Exception as exc:
                         finetuned_available = False
                         finetuned_unavail_reason = f"Fine-tuned checkpoint error: {exc}"
@@ -502,17 +435,18 @@ def main() -> None:
             b_entry = base_saved_map[selected_utt_id]
             baseline_hyp = b_entry["raw_hypothesis"]
             baseline_time = float(b_entry.get("transcription_time_sec") or 1.5)
-            baseline_source_badge = "REAL SAVED WHISPER SMALL PREDICTION (`outputs/full_benchmark_real`)"
+            baseline_source_badge = "✅ REAL SAVED WHISPER SMALL PREDICTION (`outputs/full_benchmark_real`)"
 
             active_ft_map = ft_only_saved_map if ("LoRA Only" in ckpt_choice) else ft_lid_saved_map
             if finetuned_available and selected_utt_id in active_ft_map:
                 f_entry = active_ft_map[selected_utt_id]
                 finetuned_hyp = f_entry["raw_hypothesis"]
                 finetuned_time = float(f_entry.get("transcription_time_sec") or 1.6)
-                finetuned_source_badge = "REAL SAVED PEFT CHECKPOINT PREDICTION (`outputs/full_benchmark_real`)"
+                finetuned_source_badge = "✅ REAL SAVED PEFT CHECKPOINT PREDICTION (`outputs/full_benchmark_real`)"
             elif finetuned_available and active_ft_dir is not None and selected_audio_path is not None:
+                # Utterance not in pre-saved map for this checkpoint; prompt user to click live inference
                 finetuned_hyp = None
-                finetuned_source_badge = "Click 'Run Live PyTorch Transcription' above to transcribe this utterance with the selected checkpoint."
+                finetuned_source_badge = "Click '⚡ Run Live PyTorch Transcription' above to transcribe this utterance with the selected checkpoint."
 
         elif "Bundled Hinglish Examples" in input_mode:
             using_simulated_example = True
@@ -531,17 +465,17 @@ def main() -> None:
                 "demo_test_utt_05": ("हम्म कल सब लोग सुबह जल्दी आएंगे", 0.38),
             }
             baseline_hyp, baseline_time = sim_base_map.get(selected_utt_id, (default_ref_text, 0.42))
-            baseline_source_badge = "SIMULATED CLASSROOM DEMO HYPOTHESIS (Not real ASR output)"
+            baseline_source_badge = "⚠️ SIMULATED CLASSROOM DEMO HYPOTHESIS (Not real ASR output)"
             if finetuned_available:
                 finetuned_hyp, finetuned_time = sim_ft_map.get(selected_utt_id, (default_ref_text, 0.45))
-                finetuned_source_badge = "SIMULATED CLASSROOM DEMO HYPOTHESIS (Not real ASR output)"
+                finetuned_source_badge = "⚠️ SIMULATED CLASSROOM DEMO HYPOTHESIS (Not real ASR output)"
 
         if using_simulated_example:
             st.warning(
-                "**SIMULATED DATA — NOT REAL MODEL RESULTS:** You are viewing the **Bundled Classroom Demo Fixture**, "
+                "🚨 **SIMULATED DATA — NOT REAL MODEL RESULTS:** You are viewing the **Bundled Classroom Demo Fixture**, "
                 "which uses synthetic harmonic audio and scripted example hypotheses to illustrate switch-boundary edit "
                 "attribution (`kal meeting ke baad...`). For actual neural ASR predictions from `openai/whisper-small`, "
-                "select **Real MUCS 2021 Held-Out Test Utterances** or click **Run Live PyTorch Transcription**."
+                "select **Real MUCS 2021 Held-Out Test Utterances** or click **⚡ Run Live PyTorch Transcription**."
             )
 
         st.divider()
@@ -549,7 +483,7 @@ def main() -> None:
 
         col_base, col_ft = st.columns(2)
         with col_base:
-            st.markdown("#### Primary Baseline: `openai/whisper-small`")
+            st.markdown("#### 🟦 Primary Baseline: `openai/whisper-small`")
             if baseline_source_badge:
                 st.caption(baseline_source_badge)
             if selected_audio_path is not None and (baseline_hyp or should_run_live):
@@ -567,12 +501,12 @@ def main() -> None:
                 )
             else:
                 base_edited = ""
-                st.info("Click **Run Live PyTorch Transcription on Active Audio** above to transcribe this utterance with `openai/whisper-small`.")
+                st.info("Click **⚡ Run Live PyTorch Transcription on Active Audio** above to transcribe this utterance with `openai/whisper-small`.")
 
         with col_ft:
-            st.markdown("#### Fine-Tuned: `Whisper Small + PEFT LoRA (+ Auxiliary LID Head)`")
+            st.markdown("#### 🟩 Fine-Tuned: `Whisper Small + PEFT LoRA (+ Auxiliary LID Head)`")
             if not finetuned_available:
-                st.warning(f"**Fine-Tuned Checkpoint Unavailable:** {finetuned_unavail_reason}")
+                st.warning(f"⚠️ **Fine-Tuned Checkpoint Unavailable:** {finetuned_unavail_reason}")
                 ft_edited = None
             elif selected_audio_path is not None and finetuned_hyp is not None:
                 if finetuned_source_badge:
@@ -592,18 +526,15 @@ def main() -> None:
                 )
             else:
                 ft_edited = None
-                st.info(finetuned_source_badge or "Click **Run Live PyTorch Transcription** above to run the fine-tuned checkpoint.")
+                st.info(finetuned_source_badge or "Click **⚡ Run Live PyTorch Transcription** above to run the fine-tuned checkpoint.")
 
         st.divider()
         st.subheader("Step 3: Reference Transcript & Editable Word-Level Language Tags (`HI`, `EN`, `OTHER`)")
 
-        # Dynamic key based on utterance ID and reference content to prevent stuck values from previous audio
-        ref_hash = hashlib.md5(default_ref_text.strip().encode("utf-8")).hexdigest()[:6]
         ref_text_input = st.text_input(
-            "Reference Transcript (Roman or Devanagari script for this active audio):",
+            "Reference Transcript (Roman or Devanagari script):",
             value=default_ref_text,
-            key=f"ref_input_{selected_utt_id}_{ref_hash}",
-            placeholder="Enter spoken ground-truth reference words...",
+            key=f"ref_input_{selected_utt_id}",
         )
         ref_words = ref_text_input.strip().split()
 
@@ -616,11 +547,11 @@ def main() -> None:
                 else:
                     initial_tags.append(infer_word_tag(w, default_corpus_lang="HI"))
 
-            words_hash = hashlib.md5(" ".join(ref_words).encode("utf-8")).hexdigest()[:6]
+            # Standard HTML DOM text input & per-word selectboxes (replaces canvas-only grid so tag editing always works!)
             tags_str_input = st.text_input(
                 "Edit Space-Separated Word-Level Language Tags (`HI`, `EN`, `OTHER` — 1 tag per reference word):",
                 value=" ".join(initial_tags),
-                key=f"tags_str_{selected_utt_id}_{words_hash}",
+                key=f"tags_str_{selected_utt_id}_{len(ref_words)}",
                 help="Modify any tag directly here (e.g., change HI to EN or OTHER) or use the per-word dropdowns below.",
             )
             parsed_str_tags = [
@@ -631,7 +562,7 @@ def main() -> None:
                 parsed_str_tags.append(initial_tags[len(parsed_str_tags)])
             parsed_str_tags = parsed_str_tags[: len(ref_words)]
 
-            with st.expander("Click to Edit Individual Word Tags via Dropdown Selectors", expanded=True):
+            with st.expander("🔧 Click to Edit Individual Word Tags via Dropdown Selectors", expanded=True):
                 cols_per_row = min(6, max(1, len(ref_words)))
                 reviewed_tags: List[str] = []
                 for row_start in range(0, len(ref_words), cols_per_row):
@@ -647,7 +578,7 @@ def main() -> None:
                             f"#{w_idx}: {w_surface}",
                             options=tag_options,
                             index=tag_options.index(curr_t) if curr_t in tag_options else 0,
-                            key=f"word_tag_sel_{selected_utt_id}_{w_idx}_{words_hash}_{curr_t}",
+                            key=f"word_tag_sel_{selected_utt_id}_{w_idx}_{curr_t}",
                         )
                         reviewed_tags.append(chosen_t)
 
@@ -655,13 +586,13 @@ def main() -> None:
             tag_summary_rows = []
             for idx, (w, t) in enumerate(zip(ref_words, reviewed_tags)):
                 if idx in b_preview.overlapping_boundary_indices:
-                    role = "Overlapping 2x-Switch Boundary (counted once)"
+                    role = "⚡⇄ Overlapping 2x-Switch Boundary (counted once)"
                 elif idx in b_preview.before_switch_indices and idx in b_preview.after_switch_indices:
-                    role = "Overlapping 2x-Switch Boundary"
+                    role = "⚡⇄ Overlapping 2x-Switch Boundary"
                 elif idx in b_preview.before_switch_indices:
-                    role = "Before Switch (Pre-Switch)"
+                    role = "⚡ Before Switch (Pre-Switch)"
                 elif idx in b_preview.after_switch_indices:
-                    role = "After Switch (Post-Switch)"
+                    role = "⚡ After Switch (Post-Switch)"
                 else:
                     role = "Non-Boundary"
                 tag_summary_rows.append(
@@ -675,7 +606,7 @@ def main() -> None:
                 )
             st.dataframe(pd.DataFrame(tag_summary_rows), use_container_width=True, hide_index=True)
 
-            st.markdown("##### Switch-Boundary Word Highlighting (`HI -> EN` and `EN -> HI`)")
+            st.markdown("##### ⚡ Switch-Boundary Word Highlighting (`HI → EN` and `EN → HI`)")
             st.markdown(
                 render_boundary_highlighted_html(ref_words, reviewed_tags),
                 unsafe_allow_html=True,
@@ -705,7 +636,7 @@ def main() -> None:
                     norm_ref_obj.normalized_words, norm_ref_obj.normalized_lang_tags
                 )
 
-                st.markdown("##### Word-Level Alignment & Edit Attribution (`MATCH`, `SUB`, `DEL`, `INS`)")
+                st.markdown("##### 🔬 Word-Level Alignment & Edit Attribution (`MATCH`, `SUB`, `DEL`, `INS`)")
                 al_col1, al_col2 = st.columns(2)
                 with al_col1:
                     st.markdown("**Baseline Alignment & Attributed Edits:**")
@@ -746,8 +677,6 @@ def main() -> None:
                     f"**Pooled Boundary Words:** `{len(norm_b_res.boundary_indices)}` | "
                     f"**Overlapping Boundary Words (counted once):** `{len(norm_b_res.overlapping_boundary_indices)}`"
                 )
-        else:
-            st.info("Please enter or verify the reference transcript above to inspect word tags and switch boundaries.")
 
     # =========================================================================
     # TAB 2: SAVED BENCHMARK RESULTS & ERROR ANALYSIS
@@ -768,25 +697,25 @@ def main() -> None:
             active_eval_dir = PROJECT_ROOT / "outputs" / "full_benchmark_real"
             if (active_eval_dir / "all_models_summary.json").exists():
                 st.success(
-                    "**REAL MODEL BENCHMARK RESULTS (`outputs/full_benchmark_real/`)** — Every transcript and metric "
+                    "✅ **REAL MODEL BENCHMARK RESULTS (`outputs/full_benchmark_real/`)** — Every transcript and metric "
                     "below was produced by actual neural model execution on held-out MUCS 2021 Hindi–English test utterances. "
                     "Zero simulated or demo records are permitted in this tier."
                 )
             else:
                 st.warning(
-                    "**Real Model Benchmark Currently Running or Not Yet Generated** — Run "
+                    "⏳ **Real Model Benchmark Currently Running or Not Yet Generated** — Run "
                     "`python -m switchboard.cli evaluate-real-benchmark --max-utterances 20` to populate `outputs/full_benchmark_real/`."
                 )
         elif "outputs/smoke_test" in tier_choice:
             active_eval_dir = PROJECT_ROOT / "outputs" / "smoke_test"
             st.info(
-                "**SMOKE TEST TIER (`outputs/smoke_test/`)** — Short pipeline verification outputs. "
+                "🧪 **SMOKE TEST TIER (`outputs/smoke_test/`)** — Short pipeline verification outputs. "
                 "Do not cite smoke-test runs as full research conclusions."
             )
         else:
             active_eval_dir = PROJECT_ROOT / "outputs" / "demo"
             st.error(
-                "**SIMULATED DATA — NOT REAL MODEL RESULTS (`outputs/demo/`)** — This tier displays the 5-utterance "
+                "🚨 **SIMULATED DATA — NOT REAL MODEL RESULTS (`outputs/demo/`)** — This tier displays the 5-utterance "
                 "synthetic classroom demo fixture used to verify switch-boundary edit attribution by hand. "
                 "Never include these numbers in research tables."
             )
@@ -805,7 +734,7 @@ def main() -> None:
                 eval_cfg = json.loads(eval_cfg_p.read_text(encoding="utf-8"))
                 skipped = eval_cfg.get("skipped_or_blocked_models", [])
                 if skipped:
-                    with st.expander("View Skipped or Blocked Checkpoints & Dependencies", expanded=False):
+                    with st.expander("ℹ️ View Skipped or Blocked Checkpoints & Dependencies", expanded=False):
                         st.dataframe(pd.DataFrame(skipped), use_container_width=True, hide_index=True)
 
             if aggregates:
@@ -827,8 +756,8 @@ def main() -> None:
                 with b_col1:
                     st.markdown("##### Switch Direction & Position Breakdown")
                     dir_pos_rows = [
-                        {"Subgroup": "Switch Direction: HI -> EN", **_fmt_row(m_agg["hi_to_en_wer"])},
-                        {"Subgroup": "Switch Direction: EN -> HI", **_fmt_row(m_agg["en_to_hi_wer"])},
+                        {"Subgroup": "Switch Direction: HI → EN", **_fmt_row(m_agg["hi_to_en_wer"])},
+                        {"Subgroup": "Switch Direction: EN → HI", **_fmt_row(m_agg["en_to_hi_wer"])},
                         {"Subgroup": "Position: Word Immediately Before Switch", **_fmt_row(m_agg["before_switch_wer"])},
                         {"Subgroup": "Position: Word Immediately After Switch", **_fmt_row(m_agg["after_switch_wer"])},
                     ]
